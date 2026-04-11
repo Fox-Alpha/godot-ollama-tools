@@ -28,20 +28,20 @@ usage() {
 Ollama Helper
 
 Usage:
-  ./ollama_helper.sh check
-  ./ollama_helper.sh test <model> [csharp|gdscript|<profile-id>] [smoke|function|strict] [--no-persist]
-  ./ollama_helper.sh test <model> --profile-name <name> --prompt "<text>" [--no-persist]
-  ./ollama_helper.sh test <model> --profile-name <name> --prompt-file <path> [--no-persist]
-  ./ollama_helper.sh batch [csharp|gdscript|<profile-id>] [smoke|function|strict] [--group <group-id>] [--models <csv>] [--no-persist]
-  ./ollama_helper.sh batch --profile-name <name> --prompt "<text>" [--group <group-id>|--models <csv>] [--no-persist]
+  ollama-tooling/ollama_helper.sh check
+  ollama-tooling/ollama_helper.sh test <model> [csharp|gdscript|<profile-id>] [smoke|function|strict] [--no-persist]
+  ollama-tooling/ollama_helper.sh test <model> --profile-name <name> --prompt "<text>" [--no-persist]
+  ollama-tooling/ollama_helper.sh test <model> --profile-name <name> --prompt-file <path> [--no-persist]
+  ollama-tooling/ollama_helper.sh batch [csharp|gdscript|<profile-id>] [smoke|function|strict] [--group <group-id>] [--models <csv>] [--no-persist]
+  ollama-tooling/ollama_helper.sh batch --profile-name <name> --prompt "<text>" [--group <group-id>|--models <csv>] [--no-persist]
 
 Examples:
-  ./ollama_helper.sh test opencoder:8b
-  ./ollama_helper.sh test opencoder:8b csharp strict
-  ./ollama_helper.sh test opencoder:8b function-csharp
-  ./ollama_helper.sh test qwen3:14b --profile-name reasoning-short --prompt "Answer in one short paragraph: What is composition?"
-  ./ollama_helper.sh batch csharp function --group code_generation
-  ./ollama_helper.sh batch --models opencoder:8b,qwen3:14b --profile-name sentiment-short --prompt-file /tmp/prompt.txt
+  ollama-tooling/ollama_helper.sh test opencoder:8b
+  ollama-tooling/ollama_helper.sh test opencoder:8b strict-csharp
+  ollama-tooling/ollama_helper.sh test opencoder:8b csharp strict
+  ollama-tooling/ollama_helper.sh test qwen3:14b --profile-name reasoning-short --prompt "Answer in one short paragraph: What is composition?"
+  ollama-tooling/ollama_helper.sh batch csharp function --group code_generation
+  ollama-tooling/ollama_helper.sh batch --models opencoder:8b,qwen3:14b --profile-name sentiment-short --prompt-file /tmp/prompt.txt
 
 Profile IDs:
   smoke-csharp
@@ -69,6 +69,8 @@ Environment:
   OLLAMA_MAX_TIME         Default: 180
   OLLAMA_STOP_AFTER_TEST  Default: true
   OLLAMA_PERSIST_RESULTS  Default: true
+  OLLAMA_MODEL_CATALOG_JSON  Default: ollama-tooling/models.json
+  OLLAMA_RENDER_SCRIPT    Default: ollama-tooling/render_model_catalog.py
   OLLAMA_RUN_LOG_DIR      Default: ollama-tooling/runs
   OLLAMA_RUN_SUMMARY_SCRIPT  Default: ollama-tooling/render_run_summary.py
 EOF
