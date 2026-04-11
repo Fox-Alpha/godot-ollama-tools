@@ -4,6 +4,14 @@ set -o pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+ENV_FILE="$REPO_ROOT/.env"
+
+if [ -f "$ENV_FILE" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$ENV_FILE"
+    set +a
+fi
 
 OLLAMA_API="${OLLAMA_API:-http://localhost:11434}"
 OLLAMA_CONTAINER="${OLLAMA_CONTAINER:-intel-llm}"
@@ -62,6 +70,7 @@ Flags:
   --no-persist            Do not update models.json or render markdown
 
 Environment:
+  .env                    Loaded automatically from repo root if present
   OLLAMA_API              Default: http://localhost:11434
   OLLAMA_CONTAINER        Default: intel-llm
   OLLAMA_USE_DOCKER       Default: auto (auto|true|false)
