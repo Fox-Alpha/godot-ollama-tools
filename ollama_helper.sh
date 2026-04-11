@@ -7,6 +7,7 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 OLLAMA_API="${OLLAMA_API:-http://localhost:11434}"
 OLLAMA_CONTAINER="${OLLAMA_CONTAINER:-intel-llm}"
+OLLAMA_USE_DOCKER="${OLLAMA_USE_DOCKER:-auto}"
 OLLAMA_MAX_TIME="${OLLAMA_MAX_TIME:-180}"
 OLLAMA_STOP_AFTER_TEST="${OLLAMA_STOP_AFTER_TEST:-true}"
 OLLAMA_PERSIST_RESULTS="${OLLAMA_PERSIST_RESULTS:-true}"
@@ -63,6 +64,7 @@ Flags:
 Environment:
   OLLAMA_API              Default: http://localhost:11434
   OLLAMA_CONTAINER        Default: intel-llm
+  OLLAMA_USE_DOCKER       Default: auto (auto|true|false)
   OLLAMA_MAX_TIME         Default: 180
   OLLAMA_STOP_AFTER_TEST  Default: true
   OLLAMA_PERSIST_RESULTS  Default: true
@@ -97,7 +99,37 @@ raise SystemExit(0 if os.environ["PROFILE_ID"] in catalog.get("test_profiles", {
 PY
 }
 
+validate_runtime_config() {
+    case "$OLLAMA_USE_DOCKER" in
+        auto|true|false)
+            ;;
+        *)
+            err "Invalid OLLAMA_USE_DOCKER value: $OLLAMA_USE_DOCKER (expected: auto|true|false)"
+            return 1
+            ;;
+    esac
+}
+
+docker_enabled() {
+    case "$OLLAMA_USE_DOCKER" in
+        true)
+            return 0
+            ;;
+        false)
+            return 1
+            ;;
+        auto)
+            command -v docker >/dev/null 2>&1
+            return $?
+            ;;
+    esac
+}
+
 container_status() {
+    if ! docker_enabled; then
+        echo "not_used"
+        return 0
+    fi
     docker inspect -f '{{.State.Status}}' "$OLLAMA_CONTAINER" 2>/dev/null || echo "missing"
 }
 
@@ -113,12 +145,17 @@ stop_model() {
 
 check_dependencies() {
     local missing=0
-    for cmd in docker curl ollama python3; do
+    validate_runtime_config || return 1
+    for cmd in curl ollama python3; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
             err "Missing dependency: $cmd"
             missing=1
         fi
     done
+    if [ "$OLLAMA_USE_DOCKER" = "true" ] && ! command -v docker >/dev/null 2>&1; then
+        err "Missing dependency: docker"
+        missing=1
+    fi
     [ "$missing" -eq 0 ]
 }
 
@@ -129,9 +166,14 @@ ensure_run_log_dir() {
 print_check_summary() {
     local status="$1"
     local api_status="$2"
+    local container_label="$OLLAMA_CONTAINER"
+
+    if [ "$status" = "not_used" ]; then
+        container_label="-"
+    fi
 
     log "**Ollama-Status:** $api_status"
-    log "**Container:** $OLLAMA_CONTAINER ($status)"
+    log "**Container:** $container_label ($status)"
     log
 }
 
@@ -190,11 +232,17 @@ PY
             log "| `-` | `-` | `missing` | `Container not found` |"
             return 5
             ;;
+        not_used)
+            log "| Model | Size | Status | Notes |"
+            log "|---|---|---|---|"
+            log "| `-` | `-` | `api_error` | `API not reachable; Docker check disabled or unavailable` |"
+            return 6
+            ;;
         *)
             log "| Model | Size | Status | Notes |"
             log "|---|---|---|---|"
             log "| `-` | `-` | `api_error` | `Unknown container state: $status` |"
-            return 6
+            return 7
             ;;
     esac
 }
