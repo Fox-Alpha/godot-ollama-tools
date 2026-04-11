@@ -22,7 +22,7 @@ docker container ls --all
 docker ps
 ```
 
-- aktueller Name: `intel-llm`
+- Beispielname fuer meine Intel-Docker-Umgebung: `intel-llm`
 
 ## Liste verfügbarer llm
 - Es soll eine Liste mit den in meiner Instanz verfügbaren Modellen erstell, gepflegt und aktualisiert werden
@@ -33,7 +33,7 @@ ollama list
 
 ### Beispiel Liste, Markdown formatiert
 
-Referenz: **[`installierte lokale llm.md`](installierte%20lokale%20llm.md)**
+Referenz: **[`modellkatalog.md`](modellkatalog.md)**
 
 
 ## Model Test
@@ -63,4 +63,3 @@ Sollte ein Modell nicht geladen werden können oder in irgendeiner Weise Fehkerh
     ollama pull [Model Name]
     ```
 - Einfacher Coding Test
-

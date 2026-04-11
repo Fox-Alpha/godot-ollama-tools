@@ -169,7 +169,7 @@ def render() -> str:
     updated_at = data.get("updated_at")
 
     lines = [
-        "# Installierte lokale LLM",
+        "# Modellkatalog",
         "",
         "Diese Datei wird aus `ollama-tooling/models.json` generiert.",
         "JSON ist die kanonische Quelle; passe Aenderungen zuerst dort an.",

@@ -44,12 +44,9 @@ Examples:
   ollama-tooling/ollama_helper.sh batch --models opencoder:8b,qwen3:14b --profile-name sentiment-short --prompt-file /tmp/prompt.txt
 
 Profile IDs:
-  smoke-csharp
-  function-csharp
-  strict-csharp
-  smoke-gdscript
-  function-gdscript
-  strict-gdscript
+EOF
+    list_profile_ids | sed 's/^/  /'
+    cat <<'EOF'
 
 Custom prompt options:
   --prompt <text>         Use a custom inline prompt
@@ -74,6 +71,30 @@ Environment:
   OLLAMA_RUN_LOG_DIR      Default: ollama-tooling/runs
   OLLAMA_RUN_SUMMARY_SCRIPT  Default: ollama-tooling/render_run_summary.py
 EOF
+}
+
+list_profile_ids() {
+    CATALOG_PATH="$CATALOG_PATH" python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+
+catalog = json.loads(Path(os.environ["CATALOG_PATH"]).read_text(encoding="utf-8"))
+for profile_id in sorted(catalog.get("test_profiles", {})):
+    print(profile_id)
+PY
+}
+
+profile_exists() {
+    local profile_id="$1"
+    PROFILE_ID="$profile_id" CATALOG_PATH="$CATALOG_PATH" python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+
+catalog = json.loads(Path(os.environ["CATALOG_PATH"]).read_text(encoding="utf-8"))
+raise SystemExit(0 if os.environ["PROFILE_ID"] in catalog.get("test_profiles", {}) else 1)
+PY
 }
 
 container_status() {
@@ -187,14 +208,14 @@ normalize_profile() {
     case "$raw_kind" in
         '')
             ;;
-        smoke-csharp|function-csharp|strict-csharp|smoke-gdscript|function-gdscript|strict-gdscript)
-            printf '%s\n' "$raw_kind"
-            return 0
-            ;;
         csharp|gdscript)
             kind="$raw_kind"
             ;;
         *)
+            if profile_exists "$raw_kind"; then
+                printf '%s\n' "$raw_kind"
+                return 0
+            fi
             err "Unknown kind or profile: $raw_kind"
             return 1
             ;;
@@ -255,7 +276,7 @@ parse_test_args() {
                 PARSED_NO_PERSIST="true"
                 shift
                 ;;
-            csharp|gdscript|smoke-csharp|function-csharp|strict-csharp|smoke-gdscript|function-gdscript|strict-gdscript)
+            csharp|gdscript)
                 if [ -z "$PARSED_RAW_KIND" ]; then
                     PARSED_RAW_KIND="$1"
                 elif [ -z "$PARSED_RAW_PROFILE" ]; then
@@ -276,6 +297,18 @@ parse_test_args() {
                 shift
                 ;;
             *)
+                if profile_exists "$1"; then
+                    if [ -z "$PARSED_RAW_KIND" ]; then
+                        PARSED_RAW_KIND="$1"
+                    elif [ -z "$PARSED_RAW_PROFILE" ]; then
+                        PARSED_RAW_PROFILE="$1"
+                    else
+                        err "Unexpected extra profile argument: $1"
+                        return 1
+                    fi
+                    shift
+                    continue
+                fi
                 err "Unknown argument: $1"
                 return 1
                 ;;
@@ -333,62 +366,32 @@ parse_batch_args() {
 
 build_prompt() {
     local profile_id="$1"
-    case "$profile_id" in
-        smoke-csharp)
-            cat <<'EOF'
-Write a minimal C# Hello World program as a single file.
-Return plain source code only.
-Do not add explanations.
-Do not use markdown code fences.
-EOF
+    PROFILE_ID="$profile_id" CATALOG_PATH="$CATALOG_PATH" python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+
+catalog = json.loads(Path(os.environ["CATALOG_PATH"]).read_text(encoding="utf-8"))
+profile = catalog.get("test_profiles", {}).get(os.environ["PROFILE_ID"])
+if not profile:
+    raise SystemExit(1)
+prompt = profile.get("prompt")
+if not prompt:
+    raise SystemExit(2)
+print(prompt, end="")
+PY
+    case "$?" in
+        0) ;;
+        1)
+            err "Unknown profile: $profile_id"
+            return 1
             ;;
-        function-csharp)
-            cat <<'EOF'
-Write a minimal C# code example that defines static int SumPositive(int[] values).
-The method must return the sum of all positive integers in the array.
-Return plain source code only.
-Do not add explanations.
-Do not use markdown code fences.
-EOF
-            ;;
-        strict-csharp)
-            cat <<'EOF'
-Write only a C# method with this exact signature: static bool IsEven(int value)
-Return plain source code only.
-Do not add explanations.
-Do not use markdown code fences.
-Do not wrap the method in a class.
-EOF
-            ;;
-        smoke-gdscript)
-            cat <<'EOF'
-Write a minimal Godot 4 GDScript example that extends Node, uses typed variables, and prints Hello World in _ready().
-Return plain source code only.
-Do not add explanations.
-Do not use markdown code fences.
-Use func _ready() -> void:.
-EOF
-            ;;
-        function-gdscript)
-            cat <<'EOF'
-Write a minimal Godot 4 GDScript example that extends Node and defines func sum_positive(values: Array[int]) -> int:
-The function must return the sum of all positive integers in the array.
-Return plain source code only.
-Do not add explanations.
-Do not use markdown code fences.
-EOF
-            ;;
-        strict-gdscript)
-            cat <<'EOF'
-Write only a Godot 4 GDScript function with this exact signature: func is_even(value: int) -> bool:
-Return plain source code only.
-Do not add explanations.
-Do not use markdown code fences.
-Do not include extends or _ready.
-EOF
+        2)
+            err "Profile has no prompt configured: $profile_id"
+            return 1
             ;;
         *)
-            err "Unknown profile: $profile_id"
+            err "Failed to load prompt for profile: $profile_id"
             return 1
             ;;
     esac
