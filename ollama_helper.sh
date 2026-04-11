@@ -110,6 +110,48 @@ validate_runtime_config() {
     esac
 }
 
+api_target_is_local() {
+    OLLAMA_API="$OLLAMA_API" python3 - <<'PY'
+import ipaddress
+import os
+import socket
+from urllib.parse import urlparse
+
+
+api = os.environ["OLLAMA_API"].strip()
+parsed = urlparse(api if "://" in api else f"http://{api}")
+host = parsed.hostname
+if not host:
+    raise SystemExit(1)
+
+host = host.rstrip(".").lower()
+local_names = {"localhost"}
+
+for candidate in (
+    os.environ.get("HOSTNAME", "").strip(),
+    socket.gethostname().strip(),
+    socket.getfqdn().strip(),
+):
+    if not candidate:
+        continue
+    normalized = candidate.rstrip(".").lower()
+    if not normalized:
+        continue
+    local_names.add(normalized)
+    local_names.add(normalized.split(".", 1)[0])
+
+if host in local_names:
+    raise SystemExit(0)
+
+try:
+    address = ipaddress.ip_address(host)
+except ValueError:
+    raise SystemExit(1)
+
+raise SystemExit(0 if address.is_loopback else 1)
+PY
+}
+
 docker_enabled() {
     case "$OLLAMA_USE_DOCKER" in
         true)
@@ -119,7 +161,8 @@ docker_enabled() {
             return 1
             ;;
         auto)
-            command -v docker >/dev/null 2>&1
+            command -v docker >/dev/null 2>&1 || return 1
+            api_target_is_local
             return $?
             ;;
     esac
@@ -167,13 +210,15 @@ print_check_summary() {
     local status="$1"
     local api_status="$2"
     local container_label="$OLLAMA_CONTAINER"
+    local display_status="$status"
 
     if [ "$status" = "not_used" ]; then
         container_label="-"
+        display_status="not used"
     fi
 
     log "**Ollama-Status:** $api_status"
-    log "**Container:** $container_label ($status)"
+    log "**Container:** $container_label ($display_status)"
     log
 }
 
@@ -217,31 +262,31 @@ PY
         running)
             log "| Model | Size | Status | Notes |"
             log "|---|---|---|---|"
-            log "| `-` | `-` | `api_error` | `Container running, but API not reachable` |"
+            log '| `-` | `-` | `api_error` | `Container running, but API not reachable` |'
             return 3
             ;;
         exited|created)
             log "| Model | Size | Status | Notes |"
             log "|---|---|---|---|"
-            log "| `-` | `-` | `container_stopped` | `Container exists but is not running` |"
+            log '| `-` | `-` | `container_stopped` | `Container exists but is not running` |'
             return 4
             ;;
         missing)
             log "| Model | Size | Status | Notes |"
             log "|---|---|---|---|"
-            log "| `-` | `-` | `missing` | `Container not found` |"
+            log '| `-` | `-` | `missing` | `Container not found` |'
             return 5
             ;;
         not_used)
             log "| Model | Size | Status | Notes |"
             log "|---|---|---|---|"
-            log "| `-` | `-` | `api_error` | `API not reachable; Docker check disabled or unavailable` |"
+            log '| `-` | `-` | `api_error` | `API not reachable; Docker check disabled or unavailable` |'
             return 6
             ;;
         *)
             log "| Model | Size | Status | Notes |"
             log "|---|---|---|---|"
-            log "| `-` | `-` | `api_error` | `Unknown container state: $status` |"
+            log "| \`-\` | \`-\` | \`api_error\` | \`Unknown container state: $status\` |"
             return 7
             ;;
     esac
